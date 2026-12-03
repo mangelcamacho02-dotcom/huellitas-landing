@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Taller POCUS · Sonda Académica{% endblock %}</title>
   <meta name="description" content="Taller práctico de Ultrasonido en el Punto de Atención (POCUS) en San José. Preventa {{ colones(cfg.PRECIO_OFERTA) }} (regular {{ colones(cfg.PRECIO_ANCLA) }}). {{ cfg.CUPOS_POR_SESION }} cupos por sesión.">
-  <meta name="theme-color" content="#13315c">
+  <meta name="theme-color" content="#0c2340">
   {% set url_base = base_url | default('') %}
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_CR">
@@ -18,14 +18,22 @@
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
   <a class="skip" href="#inscripcion">Saltar al formulario de inscripción</a>
   {% block content %}{% endblock %}
   <footer class="pie">
-    <p><strong>{{ cfg.NEGOCIO }}</strong> · {{ cfg.NEGOCIO_DESCRIPCION }} · {{ cfg.CIUDAD }}</p>
-    <p class="aviso">Institución y datos ficticios — proyecto académico.</p>
+    <div class="contenedor pie-grid">
+      <div>
+        <p class="pie-marca"><span class="logo-punto" aria-hidden="true"></span> {{ cfg.NEGOCIO }}</p>
+        <p>{{ cfg.NEGOCIO_DESCRIPCION }} · {{ cfg.CIUDAD }}</p>
+      </div>
+      <p class="aviso">Institución y datos ficticios — proyecto académico.</p>
+    </div>
   </footer>
 </body>
 </html>

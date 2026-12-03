@@ -81,6 +81,38 @@ INSTRUCTORES = [
     ("Lic. Andrea Brenes", "Enfermería en cuidados críticos", "Especialista en accesos venosos guiados por ultrasonido."),
 ]
 
+DATOS_CLAVE = [
+    ("8 h", "de práctica guiada"),
+    ("1:4", "instructor por participante"),
+    ("12", "cupos por sesión"),
+    ("4", "protocolos clínicos"),
+]
+
+PARA_QUIEN = [
+    ("🚑", "Médicos generales", "En emergencias, EBAIS o consulta: decisiones más rápidas junto a la camilla."),
+    ("🎓", "Residentes", "Refuerza lo que ves en guardia con práctica supervisada y 20 % de descuento."),
+    ("🩺", "Especialistas", "Medicina interna, anestesia, geriatría y más: suma POCUS a tu valoración diaria."),
+    ("💉", "Enfermería", "Accesos venosos guiados y valoración básica en cuidados críticos."),
+]
+
+RESULTADOS = [
+    "Configurar el equipo y elegir el transductor correcto en segundos",
+    "Detectar líquido libre y neumotórax con el protocolo e-FAST",
+    "Reconocer líneas B, consolidaciones y derrame pleural",
+    "Valorar función cardiaca global y derrame pericárdico",
+    "Descartar TVP con la técnica de 2 puntos",
+    "Canalizar una vía venosa guiada por ultrasonido",
+]
+
+TESTIMONIOS = [
+    ("Me llevé técnica real, no solo teoría. El lunes siguiente ya estaba usando e-FAST en la guardia.",
+     "Médica general", "Emergencias"),
+    ("Los grupos pequeños hacen la diferencia: escaneé más en 8 horas que en meses de residencia.",
+     "Residente", "Medicina interna"),
+    ("La parte de accesos venosos guiados me cambió la práctica en la UCI.",
+     "Enfermero", "Cuidados intensivos"),
+]
+
 PREGUNTAS = [
     ("¿Necesito experiencia previa con ultrasonido?",
      "No. El taller empieza desde lo básico y la mayor parte del tiempo es práctica guiada en grupos de 4."),
@@ -90,6 +122,8 @@ PREGUNTAS = [
      "Avísanos con al menos 7 días de anticipación y te pasamos sin costo a otra sesión con cupo."),
     ("¿Entregan certificado?",
      "Sí, certificado de 8 horas de educación médica continua al completar el taller y la evaluación práctica."),
+    ("¿Qué debo llevar?",
+     "Solo ropa cómoda y tu celular cargado. Nosotros ponemos equipos, gel, modelos y el material digital."),
     ("¿Tienen descuentos?",
      "Residentes: 20 % con el código RESIDENTE20. Grupos de 3 o más colegas: 10 % con el código GRUPO3."),
 ]
