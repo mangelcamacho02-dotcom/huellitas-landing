@@ -4,7 +4,7 @@ Proyecto académico: landing de captación para el **Taller POCUS: Ultrasonido e
 
 > Institución y datos ficticios — proyecto académico.
 
-**Landing:** https://huellitas-landing-production-8ef4023e.up.railway.app *(el dominio conserva el nombre del primer prototipo)*
+**Landing:** https://taller-pocus-sonda.up.railway.app
 
 ## Flujo
 
@@ -35,7 +35,7 @@ Claude (conector personalizado)  +  Zernio (segundo conector) ──▶ publica 
 | `listar_inscritos` | Inscritos con filtros `sesion` (AAAA‑MM‑DD), `profesion`, `limite` (máx. 50). WhatsApp enmascarado (`8***-**12`) |
 | `resumen_campana` | Totales, ingresos estimados, inscritos por sesión y por profesión, sesión más llena y más vacía, inscritos de los últimos 7 días y sugerencias de qué promocionar |
 
-URL del conector: `https://huellitas-landing-production-8ef4023e.up.railway.app/mcp-<MCP_PATH_SECRET>` (con o sin barra final). Sin `MCP_PATH_SECRET`, queda en `/mcp`.
+URL del conector: `https://taller-pocus-sonda.up.railway.app/mcp-<MCP_PATH_SECRET>` (con o sin barra final). Sin `MCP_PATH_SECRET`, queda en `/mcp`.
 
 ## Variables de entorno (sin valores en el repo)
 
