@@ -50,6 +50,26 @@ INSCRIPCIONES_FICTICIAS = [
 ]
 
 
+GRUPO_EBAIS = {"Fabián Castro", "Adriana Calderón", "Mauricio Porras"}  # inscritos juntos con GRUPO3
+
+ESPERA_FICTICIA = [
+    ("Roberto Elizondo", "88234567", E9, 2),
+    ("Priscila Mena", "61345678", E9, 1),
+    ("Felipe Badilla", "72456789", E9, 0),
+]
+
+
+def _extras(nombre: str, profesion: str, hace: int) -> dict:
+    """Estado de pago y código de descuento de cada inscripción ficticia."""
+    if profesion == "residente":
+        precio, codigo, _ = config.aplicar_codigo("RESIDENTE20", profesion)
+    elif nombre in GRUPO_EBAIS:
+        precio, codigo, _ = config.aplicar_codigo("GRUPO3", profesion)
+    else:
+        precio, codigo = config.PRECIO_OFERTA, None
+    return {"estado": "pagado" if hace >= 6 else "nuevo", "codigo": codigo, "precio": precio}
+
+
 def sembrar() -> int:
     """Inserta las inscripciones ficticias que falten. Idempotente: no duplica."""
     db.init_db()
@@ -69,11 +89,39 @@ def sembrar() -> int:
                     profesion=profesion,
                     lugar_trabajo=lugar,
                     sesion=sesion,
-                    estado="nuevo",
+                    **_extras(nombre, profesion, hace),
                 )
             )
             insertados += 1
     return insertados
+
+
+def completar_datos() -> int:
+    """Completa precio/código/estado en filas creadas antes de existir esas columnas. Idempotente."""
+    t = db.inscripciones
+    semillas = {wa: (nombre, prof, hace) for nombre, wa, prof, _l, _s, hace in INSCRIPCIONES_FICTICIAS}
+    cambios = 0
+    with db.engine().begin() as c:
+        for fila in c.execute(select(t.c.id, t.c.whatsapp, t.c.estado).where(t.c.precio.is_(None))).mappings().all():
+            if fila["whatsapp"] in semillas and fila["estado"] == "nuevo":
+                valores = _extras(*semillas[fila["whatsapp"]])
+            else:
+                valores = {"precio": config.PRECIO_OFERTA}
+            c.execute(t.update().where(t.c.id == fila["id"]).values(**valores))
+            cambios += 1
+    return cambios
+
+
+def sembrar_espera_si_vacia() -> int:
+    t = db.lista_espera
+    with db.engine().begin() as c:
+        if c.execute(select(t.c.id).limit(1)).first():
+            return 0
+        ahora = config.ahora()
+        for nombre, wa, sesion, hace in ESPERA_FICTICIA:
+            c.execute(t.insert().values(creado_en=ahora - timedelta(days=hace, hours=2),
+                                        nombre=nombre, whatsapp=wa, sesion=sesion))
+    return len(ESPERA_FICTICIA)
 
 
 def sembrar_si_vacia() -> int:

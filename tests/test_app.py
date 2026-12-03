@@ -113,3 +113,97 @@ def test_resumen():
 def test_mcp_montado(client, ruta):
     r = client.post(ruta, json=INIT, headers=MCP_HEADERS, follow_redirects=False)
     assert r.status_code == 200 and "Sonda Acad" in r.text
+
+
+# --- Funciones nuevas ---------------------------------------------------------
+
+def test_codigo_residente(client):
+    r = client.post("/inscribirme", data=form(whatsapp="61230001", profesion="residente", codigo="residente20",
+                                              sesion="2027-01-30"), follow_redirects=False)
+    assert r.status_code == 303 and "precio=96000" in r.headers["location"]
+    fila = campana.listar(sesion=date(2027, 1, 30), limite=1)[0]
+    assert fila["codigo_descuento"] == "RESIDENTE20" and fila["precio"] == "₡96.000"
+
+
+def test_codigo_invalido_o_no_aplica(client):
+    r = client.post("/inscribirme", data=form(whatsapp="61230002", codigo="RESIDENTE20", sesion="2027-01-30"))
+    assert r.status_code == 400 and "solo para residentes" in r.text
+    r = client.post("/inscribirme", data=form(whatsapp="61230003", codigo="GRATIS", sesion="2027-01-30"))
+    assert r.status_code == 400 and "no existe" in r.text
+
+
+def test_lista_espera(client):
+    r = client.post("/lista-espera", data={"nombre": "Eva Espera", "whatsapp": "8999-0000", "sesion": "2027-01-09"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    assert any(p["nombre"] == "Eva Espera" for p in campana.lista_espera(date(2027, 1, 9)))
+    r = client.post("/lista-espera", data={"nombre": "Eva Espera", "whatsapp": "89990000", "sesion": "2027-01-09"})
+    assert r.status_code == 400 and "Ya estás" in r.text
+
+
+def test_ics(client):
+    r = client.get("/calendario/2027-01-16.ics")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
+    assert "DTSTART:20270116T140000Z" in r.text and "\r\n" in r.text
+    assert client.get("/calendario/2027-01-17.ics").status_code == 404
+
+
+def test_gracias_whatsapp(client, monkeypatch):
+    monkeypatch.setattr(config, "WHATSAPP_CONTACTO", "70000000")
+    r = client.get("/gracias?nombre=Ana&sesion=2027-01-16&precio=96000&codigo=RESIDENTE20")
+    assert "wa.me/50670000000" in r.text and "₡96.000" in r.text and ".ics" in r.text
+    r = client.get("/gracias?nombre=Ana&sesion=2027-01-16&precio=1")  # precio manipulado
+    assert "₡120.000" in r.text
+    monkeypatch.setattr(config, "WHATSAPP_CONTACTO", "")
+    assert "wa.me" not in client.get("/gracias?nombre=Ana&sesion=2027-01-16").text
+
+
+def test_landing_secciones(client):
+    html = client.get("/").text
+    for texto in ("Programa del día", "Instructores", "Preguntas frecuentes", "Lista de espera",
+                  "og:image", "RESIDENTE20"):
+        assert texto in html
+
+
+def test_admin(client, monkeypatch):
+    monkeypatch.setattr(config, "ADMIN_PASSWORD", "")
+    assert client.get("/admin").status_code == 404
+    monkeypatch.setattr(config, "ADMIN_PASSWORD", "clave-prueba")
+    assert client.get("/admin").status_code == 401
+    assert client.get("/admin", auth=("admin", "mal")).status_code == 401
+    r = client.get("/admin", auth=("admin", "clave-prueba"))
+    assert r.status_code == 200 and "Pendientes de pago" in r.text
+    csv = client.get("/admin/inscritos.csv", auth=("admin", "clave-prueba"))
+    assert csv.status_code == 200 and "whatsapp" in csv.text
+
+
+def test_admin_cancelar_libera_cupo(client, monkeypatch):
+    monkeypatch.setattr(config, "ADMIN_PASSWORD", "clave-prueba")
+    llena = "2027-01-09"
+    assert libres(llena) == 0
+    fila = campana.listar(sesion=date(2027, 1, 9), limite=1)[0]
+    # Sin Origin del mismo sitio: rechazado (CSRF)
+    r = client.post("/admin/estado", data={"id": fila["id"], "estado": "cancelado"}, auth=("admin", "clave-prueba"),
+                    headers={"origin": "https://otro-sitio.com"}, follow_redirects=False)
+    assert r.status_code == 403
+    r = client.post("/admin/estado", data={"id": fila["id"], "estado": "cancelado"}, auth=("admin", "clave-prueba"),
+                    headers={"origin": "http://testserver"}, follow_redirects=False)
+    assert r.status_code == 303 and libres(llena) == 1
+    # Ocupamos el cupo liberado y luego intentar reactivar debe fallar
+    client.post("/inscribirme", data=form(whatsapp="61239999", sesion=llena))
+    r = client.post("/admin/estado", data={"id": fila["id"], "estado": "pagado"}, auth=("admin", "clave-prueba"),
+                    headers={"origin": "http://testserver"}, follow_redirects=False)
+    assert "llena" in r.headers["location"]
+
+
+def test_mcp_herramientas_nuevas(client):
+    hdr = {**MCP_HEADERS, "Content-Type": "application/json"}
+    r = client.post("/mcp/", json=INIT, headers=hdr)
+    sid = r.headers.get("mcp-session-id")
+    h = {**hdr, **({"mcp-session-id": sid} if sid else {}), "mcp-protocol-version": "2025-06-18"}
+    client.post("/mcp/", json={"jsonrpc": "2.0", "method": "notifications/initialized"}, headers=h)
+    r = client.post("/mcp/", json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, headers=h)
+    for nombre in ("estado_campana", "cupos_por_sesion", "listar_inscritos", "lista_de_espera", "resumen_campana"):
+        assert nombre in r.text
+    res = campana.resumen()
+    assert {"pagos", "uso_codigos_descuento"} <= res.keys()

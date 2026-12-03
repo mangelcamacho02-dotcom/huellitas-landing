@@ -30,6 +30,25 @@
     <p class="nota">Para médicos generales, especialistas, residentes y personal de enfermería. {{ cfg.HORARIO }}</p>
   </section>
 
+  <section class="tarjeta" aria-labelledby="t-programa">
+    <h2 id="t-programa">Programa del día</h2>
+    <ol class="programa">
+      {% for hora, tema in cfg.PROGRAMA %}<li><span class="hora">{{ hora }}</span><span>{{ tema }}</span></li>{% endfor %}
+    </ol>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-instructores">
+    <h2 id="t-instructores">Instructores</h2>
+    <ul class="instructores">
+      {% for nombre, area, bio in cfg.INSTRUCTORES %}
+      <li>
+        <span class="avatar" aria-hidden="true">{{ nombre.split()[1][0] }}{{ nombre.split()[2][0] }}</span>
+        <div><strong>{{ nombre }}</strong><span class="area">{{ area }}</span><p>{{ bio }}</p></div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
   <section class="tarjeta limite" aria-labelledby="t-limite">
     <h2 id="t-limite">Precio de preventa hasta el {{ fecha_larga(cfg.FECHA_LIMITE) }}</h2>
     <p>Sesiones de enero y febrero de 2027. Elige tu fecha antes de que se llene.</p>
@@ -111,20 +130,97 @@
         {% if errores.sesion %}<p class="error" id="e-sesion">{{ errores.sesion }}</p>{% endif %}
       </fieldset>
 
+      <div class="campo">
+        <label for="codigo">Código de descuento <span class="opcional">(opcional)</span></label>
+        <input id="codigo" name="codigo" type="text" maxlength="20" autocomplete="off" autocapitalize="characters"
+               placeholder="Ej. RESIDENTE20" value="{{ v.codigo or '' }}"
+               aria-describedby="h-codigo{% if errores.codigo %} e-codigo{% endif %}" {% if errores.codigo %}aria-invalid="true"{% endif %}>
+        <p class="ayuda" id="h-codigo">Residentes: <strong>RESIDENTE20</strong> (20 %). Grupos de 3 o más: <strong>GRUPO3</strong> (10 %).</p>
+        {% if errores.codigo %}<p class="error" id="e-codigo">{{ errores.codigo }}</p>{% endif %}
+      </div>
+
       <div class="trampa" aria-hidden="true">
         <label for="sitio_web">No llenes este campo</label>
         <input id="sitio_web" name="sitio_web" type="text" tabindex="-1" autocomplete="off">
       </div>
 
       <button class="boton ancho" type="submit" {% if not abiertas %}disabled{% endif %}>
-        Reservar mi cupo por {{ colones(cfg.PRECIO_OFERTA) }}
+        Reservar mi cupo por <span id="precio-final">{{ colones(cfg.PRECIO_OFERTA) }}</span>
       </button>
       <p class="nota centro">Apartas tu cupo hoy y pagas al confirmar por WhatsApp.</p>
     </form>
   </section>
+
+  {% if llenas or request.query_params.get('espera') or errores.e_nombre or errores.e_whatsapp or errores.e_sesion %}
+  <section class="tarjeta" id="espera" aria-labelledby="t-espera">
+    <h2 id="t-espera">Lista de espera</h2>
+    {% if request.query_params.get('espera') %}
+      <p class="exito" role="status">¡Listo! Te avisamos por WhatsApp si se libera un cupo.</p>
+    {% endif %}
+    <p>¿Tu fecha está agotada? Déjanos tus datos y te escribimos si alguien libera su cupo.</p>
+    <form method="post" action="/lista-espera#espera" novalidate>
+      <div class="campo">
+        <label for="e_nombre">Nombre completo</label>
+        <input id="e_nombre" name="nombre" type="text" autocomplete="name" maxlength="80" value="{{ v.e_nombre or '' }}"
+               {% if errores.e_nombre %}aria-invalid="true" aria-describedby="ee-nombre"{% endif %}>
+        {% if errores.e_nombre %}<p class="error" id="ee-nombre">{{ errores.e_nombre }}</p>{% endif %}
+      </div>
+      <div class="campo">
+        <label for="e_whatsapp">WhatsApp</label>
+        <input id="e_whatsapp" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="8888-8888"
+               value="{{ v.e_whatsapp or '' }}" {% if errores.e_whatsapp %}aria-invalid="true" aria-describedby="ee-wa"{% endif %}>
+        {% if errores.e_whatsapp %}<p class="error" id="ee-wa">{{ errores.e_whatsapp }}</p>{% endif %}
+      </div>
+      <div class="campo">
+        <label for="e_sesion">Sesión que te interesa</label>
+        <select id="e_sesion" name="sesion" {% if errores.e_sesion %}aria-invalid="true" aria-describedby="ee-sesion"{% endif %}>
+          {% for d in (llenas or sesiones) %}
+          <option value="{{ d.fecha_iso }}" {% if v.e_sesion == d.fecha_iso %}selected{% endif %}>{{ d.dia_semana | capitalize }} {{ d.corta }}{% if d.en_espera %} · {{ d.en_espera }} en espera{% endif %}</option>
+          {% endfor %}
+        </select>
+        {% if errores.e_sesion %}<p class="error" id="ee-sesion">{{ errores.e_sesion }}</p>{% endif %}
+      </div>
+      <div class="trampa" aria-hidden="true">
+        <label for="e_sitio_web">No llenes este campo</label>
+        <input id="e_sitio_web" name="sitio_web" type="text" tabindex="-1" autocomplete="off">
+      </div>
+      <button class="boton secundario ancho" type="submit">Anotarme en la lista de espera</button>
+    </form>
+  </section>
+  {% endif %}
+
+  <section class="tarjeta" aria-labelledby="t-faq">
+    <h2 id="t-faq">Preguntas frecuentes</h2>
+    <div class="faq">
+      {% for pregunta, respuesta in cfg.PREGUNTAS %}
+      <details>
+        <summary>{{ pregunta }}</summary>
+        <p>{{ respuesta }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
 </main>
 
 <script>
+(function () {
+  var base = {{ cfg.PRECIO_OFERTA }};
+  var codigos = {{ codigos_js | safe }};
+  var campo = document.getElementById("codigo");
+  var salida = document.getElementById("precio-final");
+  if (!campo || !salida) return;
+  function fmt(n) { return "₡" + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function actualizar() {
+    var c = codigos[campo.value.trim().toUpperCase()];
+    var prof = (document.querySelector('input[name="profesion"]:checked') || {}).value;
+    var precio = base;
+    if (c && (!c.requiere || c.requiere === prof)) precio = Math.round(base * (100 - c.pct) / 100);
+    salida.textContent = fmt(precio);
+  }
+  campo.addEventListener("input", actualizar);
+  document.querySelectorAll('input[name="profesion"]').forEach(function (r) { r.addEventListener("change", actualizar); });
+  actualizar();
+})();
 (function () {
   var el = document.getElementById("cuenta");
   if (!el) return;

@@ -23,6 +23,12 @@ AUTO_SEED: bool = os.getenv("AUTO_SEED", "true").strip().lower() not in {"0", "f
 # URL pública de la landing (opcional; solo se usa en las respuestas del MCP).
 PUBLIC_URL: str = os.getenv("PUBLIC_URL", "").strip().rstrip("/")
 
+# Contraseña del panel /admin (usuario: admin). Si no existe, el panel queda desactivado.
+ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD", "").strip()
+
+# WhatsApp de contacto del organizador (8 dígitos). Si no existe, no se muestra el botón.
+WHATSAPP_CONTACTO: str = "".join(ch for ch in os.getenv("WHATSAPP_CONTACTO", "") if ch.isdigit())[-8:]
+
 # --- Datos de la institución y el taller (todo ficticio) ------------------
 
 TZ = ZoneInfo("America/Costa_Rica")
@@ -53,6 +59,63 @@ SESIONES = [
 ]
 FECHA_LIMITE = date(2026, 12, 31)  # último día para inscribirse con precio de preventa (inclusive)
 
+LUGAR = "San José, Costa Rica (la dirección exacta se envía por WhatsApp al confirmar)"
+HORA_INICIO = (8, 0)
+HORA_FIN = (17, 0)
+
+PROGRAMA = [
+    ("8:00", "Bienvenida y principios físicos del ultrasonido: perillas que sí importan"),
+    ("9:00", "e-FAST en trauma: líquido libre y neumotórax"),
+    ("10:30", "Refrigerio"),
+    ("10:45", "Ultrasonido pulmonar: líneas B, consolidación y derrame"),
+    ("12:15", "Almuerzo libre"),
+    ("13:15", "Cardiaco básico: ventanas, función global y derrame pericárdico"),
+    ("14:45", "Vascular: TVP en 2 puntos y acceso venoso guiado"),
+    ("16:00", "Casos integrados y evaluación práctica"),
+    ("16:45", "Cierre y entrega de certificados"),
+]
+
+INSTRUCTORES = [
+    ("Dra. Valeria Ortiz", "Medicina de emergencias", "12 años de experiencia en POCUS y formación de residentes."),
+    ("Dr. Esteban Rojas", "Medicina interna", "Instructor de ultrasonido pulmonar y vascular desde 2017."),
+    ("Lic. Andrea Brenes", "Enfermería en cuidados críticos", "Especialista en accesos venosos guiados por ultrasonido."),
+]
+
+PREGUNTAS = [
+    ("¿Necesito experiencia previa con ultrasonido?",
+     "No. El taller empieza desde lo básico y la mayor parte del tiempo es práctica guiada en grupos de 4."),
+    ("¿Cómo y cuándo pago?",
+     "Al inscribirte apartas el cupo. Te escribimos por WhatsApp para coordinar el pago por SINPE Móvil o transferencia."),
+    ("¿Qué pasa si no puedo asistir?",
+     "Avísanos con al menos 7 días de anticipación y te pasamos sin costo a otra sesión con cupo."),
+    ("¿Entregan certificado?",
+     "Sí, certificado de 8 horas de educación médica continua al completar el taller y la evaluación práctica."),
+    ("¿Tienen descuentos?",
+     "Residentes: 20 % con el código RESIDENTE20. Grupos de 3 o más colegas: 10 % con el código GRUPO3."),
+]
+
+# Códigos de descuento promocionales (no son secretos: se publican en la página).
+# código -> (porcentaje, profesión requerida o None)
+CODIGOS = {
+    "RESIDENTE20": (20, "residente"),
+    "GRUPO3": (10, None),
+}
+
+
+def aplicar_codigo(codigo: str, profesion: str) -> tuple[int, str | None, str | None]:
+    """Devuelve (precio final, código normalizado o None, mensaje de error o None)."""
+    codigo = (codigo or "").strip().upper()
+    if not codigo:
+        return PRECIO_OFERTA, None, None
+    if codigo not in CODIGOS:
+        return PRECIO_OFERTA, None, "Ese código no existe o ya no está vigente."
+    pct, requiere = CODIGOS[codigo]
+    if requiere and profesion != requiere:
+        return PRECIO_OFERTA, None, f"El código {codigo} es solo para {PROFESIONES[requiere].lower()}s."
+    precio = round(PRECIO_OFERTA * (100 - pct) / 100)
+    return precio, codigo, None
+
+
 PROFESIONES = {
     "medico_general": "Médico general",
     "especialista": "Médico especialista",
@@ -64,6 +127,9 @@ DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", 
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
          "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
 MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+ESTADOS = {"nuevo": "Pendiente de pago", "pagado": "Pagado", "cancelado": "Cancelado"}
 
 
 def sesiones() -> list[date]:

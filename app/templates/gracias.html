@@ -6,12 +6,27 @@
     <p class="icono" aria-hidden="true">🩺</p>
     <h1>¡Cupo reservado!</h1>
     {% if nombre and sesion %}
-      <p>Gracias, <strong>{{ nombre }}</strong>. Apartamos tu cupo en el Taller POCUS del <strong>{{ fecha_larga(sesion) }}</strong>.</p>
+      <p>Gracias, <strong>{{ nombre }}</strong>. Apartamos tu cupo en el Taller POCUS del <strong>{{ fecha_larga(sesion) }}</strong>, de 8:00 a. m. a 5:00 p. m.</p>
+      <p class="monto">Total a pagar: <strong>{{ colones(precio) }}</strong>{% if codigo %} <span class="etiqueta">Código {{ codigo }} aplicado</span>{% endif %}</p>
     {% else %}
       <p>Recibimos tu solicitud.</p>
     {% endif %}
-    <p>Te escribiremos por WhatsApp para confirmar el pago ({{ colones(cfg.PRECIO_OFERTA) }}, precio de preventa) y enviarte el material previo.</p>
-    <a class="boton" href="/">Volver a la página</a>
+
+    <ol class="pasos">
+      <li>Te escribimos por WhatsApp para coordinar el pago por SINPE Móvil o transferencia.</li>
+      <li>Al confirmar el pago, tu cupo queda asegurado.</li>
+      <li>Una semana antes te enviamos el material previo y la dirección exacta.</li>
+    </ol>
+
+    <div class="acciones">
+      {% if wa_link %}
+      <a class="boton whatsapp" href="{{ wa_link }}" target="_blank" rel="noopener">Escribir por WhatsApp</a>
+      {% endif %}
+      {% if sesion %}
+      <a class="boton secundario" href="/calendario/{{ sesion.isoformat() }}.ics">📅 Agregar a mi calendario</a>
+      {% endif %}
+      <a class="enlace" href="/">Volver a la página</a>
+    </div>
   </section>
 </main>
 {% endblock %}

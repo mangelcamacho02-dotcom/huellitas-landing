@@ -6,6 +6,17 @@
   <title>{% block title %}Taller POCUS · Sonda Académica{% endblock %}</title>
   <meta name="description" content="Taller práctico de Ultrasonido en el Punto de Atención (POCUS) en San José. Preventa {{ colones(cfg.PRECIO_OFERTA) }} (regular {{ colones(cfg.PRECIO_ANCLA) }}). {{ cfg.CUPOS_POR_SESION }} cupos por sesión.">
   <meta name="theme-color" content="#13315c">
+  {% set url_base = base_url | default('') %}
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CR">
+  <meta property="og:site_name" content="{{ cfg.NEGOCIO }}">
+  <meta property="og:title" content="Taller POCUS · Preventa {{ colones(cfg.PRECIO_OFERTA) }}">
+  <meta property="og:description" content="8 horas de ultrasonido práctico: e-FAST, pulmonar, cardiaco y vascular. {{ cfg.CUPOS_POR_SESION }} cupos por sesión. San José.">
+  {% if url_base %}<meta property="og:url" content="{{ url_base }}/">
+  <meta property="og:image" content="{{ url_base }}/static/og.png">{% endif %}
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
   <link rel="stylesheet" href="/static/styles.css">
 </head>

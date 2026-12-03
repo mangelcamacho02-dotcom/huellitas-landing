@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Panel · Taller POCUS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩺</text></svg>">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="admin">
+<header class="admin-top">
+  <div class="contenedor ancho-admin">
+    <p class="marca">🩺 {{ cfg.NEGOCIO }} · Panel del organizador</p>
+    <a class="enlace claro" href="/" target="_blank" rel="noopener">Ver landing ↗</a>
+  </div>
+</header>
+
+<main class="contenedor ancho-admin">
+  {% if aviso %}<p class="alerta" role="alert">{{ aviso }}</p>{% endif %}
+  {% set p = resumen.pagos %}{% set t = resumen.totales %}
+  <section class="kpis" aria-label="Resumen">
+    <div class="kpi"><span>{{ t.inscritos }}<small>/{{ t.cupos_totales }}</small></span><p>Inscritos ({{ t.ocupacion_pct }} %)</p></div>
+    <div class="kpi"><span>{{ p.pagados }}</span><p>Pagados</p></div>
+    <div class="kpi alerta-kpi"><span>{{ p.pendientes_de_pago }}</span><p>Pendientes de pago</p></div>
+    <div class="kpi"><span>{{ p.ingresos_confirmados }}</span><p>Ingresos confirmados</p></div>
+    <div class="kpi"><span>{{ p.ingresos_proyectados }}</span><p>Ingresos proyectados</p></div>
+    <div class="kpi"><span>{{ espera | length }}</span><p>En lista de espera</p></div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Cupos por sesión</h2>
+    <ul class="barras">
+      {% for d in sesiones %}
+      <li>
+        <span class="b-fecha">{{ d.corta }}</span>
+        <span class="b-barra" role="img" aria-label="{{ d.inscritos }} de {{ cfg.CUPOS_POR_SESION }} cupos ocupados"><span style="width: {{ (100 * d.inscritos / cfg.CUPOS_POR_SESION) | round | int }}%"></span></span>
+        <span class="b-num">{{ d.inscritos }}/{{ cfg.CUPOS_POR_SESION }}{% if d.en_espera %} · {{ d.en_espera }} en espera{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="tarjeta">
+    <div class="titulo-fila">
+      <h2>Inscritos</h2>
+      <a class="boton secundario chico" href="/admin/inscritos.csv">Exportar CSV</a>
+    </div>
+    <form class="filtros" method="get" action="/admin">
+      <label>Sesión
+        <select name="sesion">
+          <option value="">Todas</option>
+          {% for d in sesiones %}<option value="{{ d.fecha_iso }}" {% if f_sesion == d.fecha_iso %}selected{% endif %}>{{ d.corta }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Estado
+        <select name="estado">
+          <option value="">Todos</option>
+          {% for k, nombre in cfg.ESTADOS.items() %}<option value="{{ k }}" {% if f_estado == k %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="boton chico" type="submit">Filtrar</button>
+    </form>
+
+    <div class="tabla-scroll">
+      <table>
+        <thead><tr><th>Sesión</th><th>Nombre</th><th>WhatsApp</th><th>Profesión</th><th>Precio</th><th>Estado</th><th>Acción</th></tr></thead>
+        <tbody>
+        {% for f in filas %}
+          <tr class="fila-{{ f.estado }}">
+            <td>{{ fecha_corta(f.sesion) }}</td>
+            <td><strong>{{ f.nombre }}</strong><br><small>{{ f.lugar_trabajo }}</small></td>
+            <td><a href="https://wa.me/506{{ f.whatsapp }}" target="_blank" rel="noopener">{{ f.whatsapp[:4] }}-{{ f.whatsapp[4:] }}</a></td>
+            <td>{{ cfg.PROFESIONES.get(f.profesion, f.profesion) }}</td>
+            <td>{{ colones(f.precio_final) }}{% if f.codigo %}<br><small>{{ f.codigo }}</small>{% endif %}</td>
+            <td><span class="estado estado-{{ f.estado }}">{{ cfg.ESTADOS.get(f.estado, f.estado) }}</span></td>
+            <td>
+              <form method="post" action="/admin/estado" class="acciones-fila">
+                <input type="hidden" name="id" value="{{ f.id }}">
+                <input type="hidden" name="volver" value="?{{ request.url.query }}">
+                {% if f.estado != 'pagado' %}<button name="estado" value="pagado" class="mini ok">Pagado</button>{% endif %}
+                {% if f.estado != 'nuevo' %}<button name="estado" value="nuevo" class="mini">Pendiente</button>{% endif %}
+                {% if f.estado != 'cancelado' %}<button name="estado" value="cancelado" class="mini peligro">Cancelar</button>{% endif %}
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7">No hay inscripciones con ese filtro.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Lista de espera</h2>
+    {% if espera %}
+    <div class="tabla-scroll">
+      <table>
+        <thead><tr><th>Sesión</th><th>Nombre</th><th>WhatsApp</th><th>Anotado</th></tr></thead>
+        <tbody>
+        {% for e in espera %}
+          <tr><td>{{ fecha_corta(e.sesion) }}</td><td>{{ e.nombre }}</td>
+              <td><a href="https://wa.me/506{{ e.whatsapp }}" target="_blank" rel="noopener">{{ e.whatsapp[:4] }}-{{ e.whatsapp[4:] }}</a></td>
+              <td>{{ e.creado_en.strftime('%d/%m') if e.creado_en else '' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p>Nadie en lista de espera.</p>{% endif %}
+  </section>
+
+  <section class="tarjeta">
+    <h2>Sugerencias</h2>
+    <ul>{% for s in resumen.sugerencias %}<li>{{ s }}</li>{% endfor %}</ul>
+  </section>
+  <p class="aviso centro">Institución y datos ficticios — proyecto académico.</p>
+</main>
+</body>
+</html>
