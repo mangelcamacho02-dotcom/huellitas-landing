@@ -13,16 +13,16 @@ from . import config
 
 metadata = MetaData()
 
-leads = Table(
-    "leads",
+inscripciones = Table(
+    "inscripciones",
     metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("creado_en", DateTime(timezone=True), nullable=False),
-    Column("nombre_dueno", String(80), nullable=False),
+    Column("nombre", String(80), nullable=False),
     Column("whatsapp", String(8), nullable=False),
-    Column("mascota", String(60), nullable=False),
-    Column("tamano", String(10), nullable=False),
-    Column("dia_reserva", Date, nullable=False, index=True),
+    Column("profesion", String(20), nullable=False),
+    Column("lugar_trabajo", String(80), nullable=False),
+    Column("sesion", Date, nullable=False, index=True),
     Column("estado", String(20), nullable=False, server_default="nuevo"),
 )
 
@@ -62,20 +62,20 @@ def init_db() -> None:
     metadata.create_all(engine())
 
 
-def total_leads() -> int:
+def total_inscripciones() -> int:
     with engine().connect() as c:
-        return c.execute(select(func.count()).select_from(leads)).scalar_one()
+        return c.execute(select(func.count()).select_from(inscripciones)).scalar_one()
 
 
-def reservas_por_dia() -> dict[date, int]:
+def inscritos_por_sesion() -> dict[date, int]:
     with engine().connect() as c:
         filas = c.execute(
-            select(leads.c.dia_reserva, func.count()).group_by(leads.c.dia_reserva)
+            select(inscripciones.c.sesion, func.count()).group_by(inscripciones.c.sesion)
         ).all()
-    return {_a_fecha(d): n for d, n in filas}
+    return {a_fecha(d): n for d, n in filas}
 
 
-def _a_fecha(valor) -> date:
+def a_fecha(valor) -> date:
     if isinstance(valor, datetime):
         return valor.date()
     if isinstance(valor, date):
@@ -83,7 +83,7 @@ def _a_fecha(valor) -> date:
     return date.fromisoformat(str(valor))
 
 
-class DiaLleno(Exception):
+class SesionLlena(Exception):
     pass
 
 
@@ -91,34 +91,33 @@ class Duplicado(Exception):
     pass
 
 
-def crear_reserva(nombre: str, whatsapp: str, mascota: str, tamano: str, dia: date) -> int:
-    """Inserta un lead verificando cupo dentro de la misma transacción."""
+def crear_inscripcion(nombre: str, whatsapp: str, profesion: str, lugar_trabajo: str, sesion: date) -> int:
+    """Inserta una inscripción verificando cupo dentro de la misma transacción."""
     with engine().begin() as c:
         if es_postgres():
-            # Serializa reservas del mismo día para no sobrevender cupos.
-            c.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": dia.toordinal()})
+            # Serializa inscripciones de la misma sesión para no sobrevender cupos.
+            c.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": sesion.toordinal()})
         ocupados = c.execute(
-            select(func.count()).select_from(leads).where(leads.c.dia_reserva == dia)
+            select(func.count()).select_from(inscripciones).where(inscripciones.c.sesion == sesion)
         ).scalar_one()
-        if ocupados >= config.CUPOS_POR_DIA:
-            raise DiaLleno()
+        if ocupados >= config.CUPOS_POR_SESION:
+            raise SesionLlena()
         repetido = c.execute(
-            select(func.count()).select_from(leads).where(
-                leads.c.dia_reserva == dia,
-                leads.c.whatsapp == whatsapp,
-                func.lower(leads.c.mascota) == mascota.lower(),
+            select(func.count()).select_from(inscripciones).where(
+                inscripciones.c.sesion == sesion,
+                inscripciones.c.whatsapp == whatsapp,
             )
         ).scalar_one()
         if repetido:
             raise Duplicado()
         res = c.execute(
-            leads.insert().values(
+            inscripciones.insert().values(
                 creado_en=config.ahora(),
-                nombre_dueno=nombre,
+                nombre=nombre,
                 whatsapp=whatsapp,
-                mascota=mascota,
-                tamano=tamano,
-                dia_reserva=dia,
+                profesion=profesion,
+                lugar_trabajo=lugar_trabajo,
+                sesion=sesion,
                 estado="nuevo",
             )
         )

@@ -2,20 +2,21 @@
 {% block content %}
 <header class="hero">
   <div class="contenedor">
-    <p class="marca"><span aria-hidden="true">🐾</span> Huellitas Vet</p>
-    <p class="temporada">Oferta de Navidad · {{ cfg.CIUDAD }}</p>
-    <h1>Baño Navideño Completo</h1>
-    <p class="bajada">Que tu perrito llegue a la cena de Navidad limpio, peinado y con su pañoleta nueva.</p>
+    <p class="marca"><span aria-hidden="true">🩺</span> {{ cfg.NEGOCIO }}</p>
+    <p class="temporada">Educación médica continua · {{ cfg.CIUDAD }}</p>
+    <h1>Taller POCUS</h1>
+    <p class="subtitulo">Ultrasonido en el Punto de Atención</p>
+    <p class="bajada">Aprende a responder preguntas clínicas en minutos, junto a la camilla. 8 horas de práctica real con equipos y modelos.</p>
 
     <div class="precio" aria-label="Precio">
-      <span class="antes"><span class="sr">Antes </span><s>{{ colones(cfg.PRECIO_ANCLA) }}</s></span>
-      <span class="ahora"><span class="sr">Ahora </span>{{ colones(cfg.PRECIO_OFERTA) }}</span>
-      <span class="ahorro">Ahorras {{ colones(cfg.PRECIO_ANCLA - cfg.PRECIO_OFERTA) }}</span>
+      <span class="antes"><span class="sr">Precio regular </span><s>{{ colones(cfg.PRECIO_ANCLA) }}</s></span>
+      <span class="ahora"><span class="sr">Precio de preventa </span>{{ colones(cfg.PRECIO_OFERTA) }}</span>
+      <span class="ahorro">Preventa: ahorras {{ colones(cfg.PRECIO_ANCLA - cfg.PRECIO_OFERTA) }}</span>
     </div>
 
-    <a class="boton" href="#reservar">Reservar mi cupo</a>
+    <a class="boton" href="#inscripcion">Inscribirme</a>
     <p class="cupos-hero">
-      {% if abiertas %}Quedan <strong>{{ estado.libres }}</strong> de {{ estado.cupos_totales }} cupos · solo {{ cfg.CUPOS_POR_DIA }} perritos por día{% else %}Reservas cerradas{% endif %}
+      {% if abiertas %}Quedan <strong>{{ estado.libres }}</strong> de {{ estado.cupos_totales }} cupos · solo {{ cfg.CUPOS_POR_SESION }} participantes por sesión{% else %}Inscripciones de preventa cerradas{% endif %}
     </p>
   </div>
 </header>
@@ -26,12 +27,12 @@
     <ul class="incluye">
       {% for item in cfg.INCLUYE %}<li>{{ item }}</li>{% endfor %}
     </ul>
-    <p class="nota">Para perros de todos los tamaños. Atendemos de lunes a sábado; los domingos descansamos.</p>
+    <p class="nota">Para médicos generales, especialistas, residentes y personal de enfermería. {{ cfg.HORARIO }}</p>
   </section>
 
   <section class="tarjeta limite" aria-labelledby="t-limite">
-    <h2 id="t-limite">Reserva antes del {{ fecha_larga(cfg.FECHA_LIMITE) }}</h2>
-    <p>Campaña del {{ fecha_larga(primer_dia) }} al {{ fecha_larga(ultimo_dia) }}.</p>
+    <h2 id="t-limite">Precio de preventa hasta el {{ fecha_larga(cfg.FECHA_LIMITE) }}</h2>
+    <p>Sesiones de enero y febrero de 2027. Elige tu fecha antes de que se llene.</p>
     <div class="cuenta" id="cuenta" data-limite="{{ limite_iso }}" role="timer" aria-live="off">
       <div><span id="c-d">–</span><small>días</small></div>
       <div><span id="c-h">–</span><small>horas</small></div>
@@ -40,7 +41,7 @@
     </div>
   </section>
 
-  <section class="tarjeta" id="reservar" aria-labelledby="t-form">
+  <section class="tarjeta" id="inscripcion" aria-labelledby="t-form">
     <h2 id="t-form">Reserva tu cupo</h2>
 
     {% if errores.general %}
@@ -49,12 +50,12 @@
       <p class="alerta" role="alert">Revisa los campos marcados, por favor.</p>
     {% endif %}
 
-    <form method="post" action="/reservar#reservar" novalidate>
+    <form method="post" action="/inscribirme#inscripcion" novalidate>
       <div class="campo">
-        <label for="nombre_dueno">Tu nombre</label>
-        <input id="nombre_dueno" name="nombre_dueno" type="text" autocomplete="name" required maxlength="80"
-               value="{{ v.nombre_dueno or '' }}" {% if errores.nombre_dueno %}aria-invalid="true" aria-describedby="e-nombre"{% endif %}>
-        {% if errores.nombre_dueno %}<p class="error" id="e-nombre">{{ errores.nombre_dueno }}</p>{% endif %}
+        <label for="nombre">Nombre completo</label>
+        <input id="nombre" name="nombre" type="text" autocomplete="name" required maxlength="80"
+               value="{{ v.nombre or '' }}" {% if errores.nombre %}aria-invalid="true" aria-describedby="e-nombre"{% endif %}>
+        {% if errores.nombre %}<p class="error" id="e-nombre">{{ errores.nombre }}</p>{% endif %}
       </div>
 
       <div class="campo">
@@ -62,51 +63,52 @@
         <input id="whatsapp" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20"
                placeholder="8888-8888" value="{{ v.whatsapp or '' }}"
                aria-describedby="h-wa{% if errores.whatsapp %} e-wa{% endif %}" {% if errores.whatsapp %}aria-invalid="true"{% endif %}>
-        <p class="ayuda" id="h-wa">Te escribimos para confirmar la hora. Con o sin +506.</p>
+        <p class="ayuda" id="h-wa">Te escribimos para confirmar tu cupo y enviarte el material previo. Con o sin +506.</p>
         {% if errores.whatsapp %}<p class="error" id="e-wa">{{ errores.whatsapp }}</p>{% endif %}
       </div>
 
-      <div class="campo">
-        <label for="mascota">Nombre de tu mascota</label>
-        <input id="mascota" name="mascota" type="text" required maxlength="60"
-               value="{{ v.mascota or '' }}" {% if errores.mascota %}aria-invalid="true" aria-describedby="e-mascota"{% endif %}>
-        {% if errores.mascota %}<p class="error" id="e-mascota">{{ errores.mascota }}</p>{% endif %}
-      </div>
-
-      <fieldset class="campo" {% if errores.tamano %}aria-describedby="e-tamano"{% endif %}>
-        <legend>Tamaño</legend>
+      <fieldset class="campo" {% if errores.profesion %}aria-describedby="e-profesion"{% endif %}>
+        <legend>Profesión</legend>
         <div class="opciones">
-          {% for clave, nombre in cfg.TAMANOS.items() %}
+          {% for clave, nombre in cfg.PROFESIONES.items() %}
           <label class="opcion">
-            <input type="radio" name="tamano" value="{{ clave }}" required {% if v.tamano == clave %}checked{% endif %}>
+            <input type="radio" name="profesion" value="{{ clave }}" required {% if v.profesion == clave %}checked{% endif %}>
             <span>{{ nombre }}</span>
           </label>
           {% endfor %}
         </div>
-        {% if errores.tamano %}<p class="error" id="e-tamano">{{ errores.tamano }}</p>{% endif %}
+        {% if errores.profesion %}<p class="error" id="e-profesion">{{ errores.profesion }}</p>{% endif %}
       </fieldset>
 
-      <fieldset class="campo" {% if errores.dia %}aria-describedby="e-dia"{% endif %}>
-        <legend>Día preferido</legend>
-        <p class="ayuda">Cupos reales, actualizados con cada reserva.</p>
+      <div class="campo">
+        <label for="lugar_trabajo">Lugar de trabajo o especialidad</label>
+        <input id="lugar_trabajo" name="lugar_trabajo" type="text" required maxlength="80"
+               placeholder="Ej. Emergencias, EBAIS, consulta privada"
+               value="{{ v.lugar_trabajo or '' }}" {% if errores.lugar_trabajo %}aria-invalid="true" aria-describedby="e-lugar"{% endif %}>
+        {% if errores.lugar_trabajo %}<p class="error" id="e-lugar">{{ errores.lugar_trabajo }}</p>{% endif %}
+      </div>
+
+      <fieldset class="campo" {% if errores.sesion %}aria-describedby="e-sesion"{% endif %}>
+        <legend>Sesión</legend>
+        <p class="ayuda">Cupos reales, actualizados con cada inscripción.</p>
         <div class="dias">
-          {% for d in dias %}
-          <label class="dia {% if not d.reservable %}off{% elif d.libres <= 3 %}pocos{% endif %}">
-            <input type="radio" name="dia" value="{{ d.fecha_iso }}" required
-                   {% if not d.reservable %}disabled{% endif %}
-                   {% if v.dia == d.fecha_iso and d.reservable %}checked{% endif %}>
+          {% for d in sesiones %}
+          <label class="dia {% if not d.disponible %}off{% elif d.libres <= 3 %}pocos{% endif %}">
+            <input type="radio" name="sesion" value="{{ d.fecha_iso }}" required
+                   {% if not d.disponible %}disabled{% endif %}
+                   {% if v.sesion == d.fecha_iso and d.disponible %}checked{% endif %}>
             <span class="dia-nombre">{{ d.dia_semana[:3] }}</span>
-            <span class="dia-num">{{ d.fecha.day }} dic</span>
+            <span class="dia-num">{{ d.corta }}</span>
             <span class="dia-cupos">
-              {% if d.lleno %}Agotado
-              {% elif not d.reservable %}Cerrado
+              {% if d.llena %}Agotado
+              {% elif not d.disponible %}Cerrado
               {% elif d.libres == 1 %}Queda 1 cupo
               {% else %}Quedan {{ d.libres }} cupos{% endif %}
             </span>
           </label>
           {% endfor %}
         </div>
-        {% if errores.dia %}<p class="error" id="e-dia">{{ errores.dia }}</p>{% endif %}
+        {% if errores.sesion %}<p class="error" id="e-sesion">{{ errores.sesion }}</p>{% endif %}
       </fieldset>
 
       <div class="trampa" aria-hidden="true">
@@ -115,9 +117,9 @@
       </div>
 
       <button class="boton ancho" type="submit" {% if not abiertas %}disabled{% endif %}>
-        Reservar por {{ colones(cfg.PRECIO_OFERTA) }}
+        Reservar mi cupo por {{ colones(cfg.PRECIO_OFERTA) }}
       </button>
-      <p class="nota centro">Pagas el día de la cita. Sin adelantos.</p>
+      <p class="nota centro">Apartas tu cupo hoy y pagas al confirmar por WhatsApp.</p>
     </form>
   </section>
 </main>
@@ -135,7 +137,7 @@
     document.getElementById("c-h").textContent = pad(Math.floor(s % 86400 / 3600));
     document.getElementById("c-m").textContent = pad(Math.floor(s % 3600 / 60));
     document.getElementById("c-s").textContent = pad(s % 60);
-    if (r <= 0) { el.insertAdjacentHTML("afterend", "<p><strong>Las reservas cerraron.</strong></p>"); return; }
+    if (r <= 0) { el.insertAdjacentHTML("afterend", "<p><strong>La preventa terminó.</strong></p>"); return; }
     setTimeout(tick, 1000);
   }
   tick();

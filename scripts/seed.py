@@ -1,4 +1,4 @@
-"""Carga manual de leads ficticios (opcional: la app ya lo hace sola si la tabla está vacía).
+"""Carga manual de inscripciones ficticias (opcional: la app ya lo hace sola si la tabla está vacía).
 
 Uso:  python scripts/seed.py
 """
@@ -11,4 +11,4 @@ from app.seed_data import sembrar  # noqa: E402
 
 if __name__ == "__main__":
     n = sembrar()
-    print(f"Leads ficticios insertados: {n} (si es 0, ya estaban cargados)")
+    print(f"Inscripciones ficticias insertadas: {n} (si es 0, ya estaban cargadas)")

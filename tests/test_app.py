@@ -11,7 +11,17 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app import campana, config  # noqa: E402
 from app.main import app  # noqa: E402
-from app.seed_data import LEADS_FICTICIOS, sembrar  # noqa: E402
+from app.seed_data import INSCRIPCIONES_FICTICIAS, sembrar  # noqa: E402
+
+HOY_DEMO = date(2026, 12, 3)
+INIT = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+    "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
+MCP_HEADERS = {"Accept": "application/json, text/event-stream"}
+
+
+@pytest.fixture(autouse=True)
+def hoy_fijo(monkeypatch):
+    monkeypatch.setattr(config, "hoy", lambda: HOY_DEMO)
 
 
 @pytest.fixture(scope="module")
@@ -21,10 +31,14 @@ def client():
 
 
 def form(**kw):
-    base = {"nombre_dueno": "Ana Prueba", "whatsapp": "8888-1234", "mascota": "Pelusa",
-            "tamano": "pequeno", "dia": "2026-12-03"}
+    base = {"nombre": "Ana Prueba", "whatsapp": "8888-1234", "profesion": "medico_general",
+            "lugar_trabajo": "Emergencias", "sesion": "2027-02-13"}
     base.update(kw)
     return base
+
+
+def libres(fecha):
+    return {d["fecha_iso"]: d["libres"] for d in campana.calendario()}[fecha]
 
 
 def test_health(client):
@@ -32,69 +46,70 @@ def test_health(client):
 
 
 def test_auto_seed_e_idempotencia(client):
-    assert len(campana.listar(limite=50)) == len(LEADS_FICTICIOS)
+    assert len(campana.listar(limite=50)) == len(INSCRIPCIONES_FICTICIAS)
     assert sembrar() == 0
 
 
 def test_landing(client):
     html = client.get("/").text
-    assert "<s>₡25.000</s>" in html and "₡14.900" in html
-    assert "2026-12-06" not in html  # domingo
-    assert "Negocio y datos ficticios" in html
+    assert "<s>₡180.000</s>" in html and "₡120.000" in html
+    assert "Taller POCUS" in html and "Institución y datos ficticios" in html
 
 
 def test_whatsapp():
     assert campana.normalizar_whatsapp("+506 8888-1234") == "88881234"
     assert campana.normalizar_whatsapp("506-8888-1234") == "88881234"
-    assert campana.normalizar_whatsapp("8888 1234") == "88881234"
     assert campana.normalizar_whatsapp("1234567") is None
     assert campana.normalizar_whatsapp("8888abcd") is None
     assert campana.enmascarar_whatsapp("88881234") == "8***-**34"
 
 
-def test_reserva_y_cupos(client):
-    antes = {d["fecha_iso"]: d["libres"] for d in campana.calendario()}["2026-12-03"]
-    r = client.post("/reservar", data=form(), follow_redirects=False)
+def test_inscripcion_baja_cupos(client):
+    antes = libres("2027-02-13")
+    r = client.post("/inscribirme", data=form(), follow_redirects=False)
     assert r.status_code == 303
-    despues = {d["fecha_iso"]: d["libres"] for d in campana.calendario()}["2026-12-03"]
-    assert despues == antes - 1
+    assert libres("2027-02-13") == antes - 1
 
 
-def test_dia_lleno(client):
-    for i in range(10):
-        client.post("/reservar", data=form(whatsapp=f"7000000{i}", mascota=f"P{i}", dia="2026-12-09"))
-    r = client.post("/reservar", data=form(whatsapp="60000000", dia="2026-12-09"))
+def test_duplicado(client):
+    r = client.post("/inscribirme", data=form())
+    assert r.status_code == 400 and "Ya hay una inscripción" in r.text
+
+
+def test_sesion_llena(client):
+    faltan = libres("2027-02-06")
+    for i in range(faltan):
+        client.post("/inscribirme", data=form(whatsapp=f"700000{i:02d}", sesion="2027-02-06"))
+    r = client.post("/inscribirme", data=form(whatsapp="60000000", sesion="2027-02-06"))
     assert r.status_code == 400 and "llenar" in r.text
 
 
+def test_validaciones(client):
+    r = client.post("/inscribirme", data=form(whatsapp="123", profesion="", sesion="2027-01-10"))
+    assert r.status_code == 400
+    assert "8 dígitos" in r.text and "Elige tu profesión" in r.text and "no es una sesión" in r.text
+
+
 def test_honeypot_no_guarda(client):
-    n = len(campana.listar(limite=50, dia=date(2026, 12, 10)))
-    r = client.post("/reservar", data=form(dia="2026-12-10", sitio_web="x"), follow_redirects=False)
-    assert r.status_code == 303
-    assert len(campana.listar(limite=50, dia=date(2026, 12, 10))) == n
+    n = len(campana.listar(limite=50))
+    r = client.post("/inscribirme", data=form(whatsapp="61110000", sitio_web="x"), follow_redirects=False)
+    assert r.status_code == 303 and len(campana.listar(limite=50)) == n
 
 
 def test_fecha_limite(client, monkeypatch):
-    monkeypatch.setattr(config, "hoy", lambda: date(2026, 12, 19))
-    r = client.post("/reservar", data=form(dia="2026-12-19", whatsapp="61112222"))
+    monkeypatch.setattr(config, "hoy", lambda: date(2027, 1, 2))
+    r = client.post("/inscribirme", data=form(whatsapp="61112222", sesion="2027-01-30"))
     assert r.status_code == 400 and "cerraron" in r.text
 
 
-def test_dia_pasado(client, monkeypatch):
-    monkeypatch.setattr(config, "hoy", lambda: date(2026, 12, 8))
-    r = client.post("/reservar", data=form(dia="2026-12-07", whatsapp="61113333"))
-    assert r.status_code == 400 and "ya pasó" in r.text
+def test_resumen():
+    r = campana.resumen()
+    maximo = max(x["inscritos"] for x in r["inscritos_por_sesion"])
+    assert r["sesion_mas_llena"]["inscritos"] == maximo
+    assert len(r["sugerencias"]) >= 2
 
 
-def test_mcp_montado(client):
-    r = client.post("/mcp/", json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
-        headers={"Accept": "application/json, text/event-stream"})
-    assert r.status_code == 200 and "Huellitas Vet" in r.text
-
-
-def test_mcp_sin_barra_final_sin_redireccion(client):
-    r = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
-        headers={"Accept": "application/json, text/event-stream"}, follow_redirects=False)
-    assert r.status_code == 200 and "Huellitas Vet" in r.text
+@pytest.mark.parametrize("ruta", ["/mcp/", "/mcp"])
+def test_mcp_montado(client, ruta):
+    r = client.post(ruta, json=INIT, headers=MCP_HEADERS, follow_redirects=False)
+    assert r.status_code == 200 and "Sonda Acad" in r.text

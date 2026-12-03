@@ -1,4 +1,4 @@
-"""Leads ficticios para demostrar la campaña. Todos los datos son inventados."""
+"""Inscripciones ficticias para demostrar el taller. Todos los datos son inventados."""
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -7,62 +7,68 @@ from sqlalchemy import select
 
 from . import config, db
 
-# (dueño, whatsapp, mascota, tamaño, día de reserva, hace cuántos días se creó)
-LEADS_FICTICIOS = [
-    # Sábado 19: casi lleno
-    ("María Fernanda Solís", "88123401", "Canela", "pequeno", date(2026, 12, 19), 1),
-    ("José Pablo Araya", "87234512", "Thor", "grande", date(2026, 12, 19), 2),
-    ("Daniela Vargas", "60345623", "Luna", "mediano", date(2026, 12, 19), 2),
-    ("Andrés Mora", "71456734", "Rocky", "grande", date(2026, 12, 19), 3),
-    ("Sofía Jiménez", "83567845", "Mía", "pequeno", date(2026, 12, 19), 4),
-    ("Luis Diego Rojas", "62678956", "Max", "mediano", date(2026, 12, 19), 5),
-    ("Valeria Chaves", "89789067", "Coco", "pequeno", date(2026, 12, 19), 6),
-    ("Esteban Quesada", "70890178", "Bruno", "grande", date(2026, 12, 19), 8),
-    ("Natalia Brenes", "85901289", "Nala", "mediano", date(2026, 12, 19), 9),
-    # Sábado 12: bastante lleno
-    ("Carlos Alvarado", "86012390", "Simba", "mediano", date(2026, 12, 12), 1),
-    ("Gabriela Ureña", "61123401", "Lola", "pequeno", date(2026, 12, 12), 3),
-    ("Fabián Castro", "72234512", "Zeus", "grande", date(2026, 12, 12), 4),
-    ("Paola Méndez", "84345623", "Kira", "mediano", date(2026, 12, 12), 7),
-    ("Ricardo Salas", "63456734", "Toby", "pequeno", date(2026, 12, 12), 10),
-    ("Adriana Calderón", "88567845", "Chispa", "pequeno", date(2026, 12, 12), 11),
-    ("Mauricio Porras", "73678956", "Oso", "grande", date(2026, 12, 12), 12),
-    # Sábado 5: algo de movimiento
-    ("Karla Segura", "87789067", "Pelusa", "pequeno", date(2026, 12, 5), 2),
-    ("Jorge Hidalgo", "64890178", "Duque", "grande", date(2026, 12, 5), 6),
-    ("Melissa Ramírez", "85901290", "Frida", "mediano", date(2026, 12, 5), 13),
-    # Últimos días antes de la fecha límite
-    ("Ana Lucía Cordero", "70012301", "Galleta", "pequeno", date(2026, 12, 18), 1),
-    ("Diego Monge", "83123412", "Rex", "grande", date(2026, 12, 18), 5),
-    ("Silvia Arias", "62234523", "Bombón", "pequeno", date(2026, 12, 17), 3),
-    # Días entre semana casi vacíos
-    ("Rodrigo Fallas", "89345634", "Pancho", "mediano", date(2026, 12, 4), 9),
-    ("Tatiana Navarro", "71456745", "Maya", "mediano", date(2026, 12, 11), 4),
-    ("Óscar Villalobos", "86567856", "Copito", "pequeno", date(2026, 12, 15), 0),
+E9, E16, E23, E30, F6 = (date(2027, 1, 9), date(2027, 1, 16), date(2027, 1, 23),
+                         date(2027, 1, 30), date(2027, 2, 6))
+
+# (nombre, whatsapp, profesión, lugar de trabajo, sesión, hace cuántos días se inscribió)
+INSCRIPCIONES_FICTICIAS = [
+    # Sábado 9 de enero: lleno
+    ("María Fernanda Solís", "88123401", "medico_general", "Servicio de emergencias, hospital público", E9, 1),
+    ("José Pablo Araya", "87234512", "especialista", "Medicina interna, clínica privada", E9, 2),
+    ("Daniela Vargas", "60345623", "residente", "Residencia de medicina de emergencias", E9, 2),
+    ("Andrés Mora", "71456734", "medico_general", "Área de salud (EBAIS)", E9, 3),
+    ("Sofía Jiménez", "83567845", "enfermeria", "Unidad de cuidados intensivos", E9, 4),
+    ("Luis Diego Rojas", "62678956", "medico_general", "Consulta privada", E9, 5),
+    ("Valeria Chaves", "89789067", "residente", "Residencia de medicina interna", E9, 6),
+    ("Esteban Quesada", "70890178", "especialista", "Anestesiología, hospital regional", E9, 8),
+    ("Natalia Brenes", "85901289", "medico_general", "Servicio de emergencias, hospital público", E9, 9),
+    ("Carlos Alvarado", "86012390", "medico_general", "Medicina de empresa", E9, 11),
+    ("Gabriela Ureña", "61123401", "enfermeria", "Servicio de emergencias, clínica privada", E9, 14),
+    ("Héctor Campos", "72345612", "especialista", "Cardiología, clínica privada", E9, 16),
+    # Sábado 16 de enero: bastante lleno
+    ("Fabián Castro", "72234512", "medico_general", "Área de salud (EBAIS)", E16, 1),
+    ("Paola Méndez", "84345623", "residente", "Residencia de medicina familiar", E16, 2),
+    ("Ricardo Salas", "63456734", "especialista", "Medicina familiar, consulta privada", E16, 3),
+    ("Adriana Calderón", "88567845", "medico_general", "Servicio de emergencias, hospital regional", E16, 4),
+    ("Mauricio Porras", "73678956", "medico_general", "Atención prehospitalaria", E16, 6),
+    ("Karla Segura", "87789067", "enfermeria", "Sala de operaciones", E16, 7),
+    ("Jorge Hidalgo", "64890178", "residente", "Residencia de cirugía general", E16, 9),
+    ("Melissa Ramírez", "85901290", "medico_general", "Consulta privada", E16, 12),
+    ("Ana Lucía Cordero", "70012301", "especialista", "Geriatría, hospital público", E16, 15),
+    ("Diego Monge", "83123412", "medico_general", "Medicina de empresa", E16, 18),
+    # Sábado 23 de enero: a medias
+    ("Silvia Arias", "62234523", "medico_general", "Área de salud (EBAIS)", E23, 2),
+    ("Rodrigo Fallas", "89345634", "residente", "Residencia de medicina de emergencias", E23, 5),
+    ("Tatiana Navarro", "71456745", "enfermeria", "Unidad de cuidados intensivos", E23, 6),
+    ("Óscar Villalobos", "86567856", "medico_general", "Consulta privada", E23, 10),
+    ("Laura Esquivel", "60678967", "especialista", "Medicina interna, hospital regional", E23, 13),
+    # Sábado 30 de enero y 6 de febrero: casi vacíos
+    ("Pablo Zúñiga", "72789078", "medico_general", "Atención prehospitalaria", E30, 1),
+    ("Carolina Montero", "84890189", "medico_general", "Área de salud (EBAIS)", E30, 4),
+    ("Javier Sandí", "63901290", "residente", "Residencia de pediatría", E30, 8),
+    ("Mónica Rivera", "88012301", "medico_general", "Consulta privada", F6, 3),
 ]
 
 
 def sembrar() -> int:
-    """Inserta los leads ficticios que falten. Idempotente: no duplica."""
+    """Inserta las inscripciones ficticias que falten. Idempotente: no duplica."""
     db.init_db()
     ahora = config.ahora()
+    t = db.inscripciones
     insertados = 0
     with db.engine().begin() as c:
-        existentes = {
-            (w, db._a_fecha(d))
-            for w, d in c.execute(select(db.leads.c.whatsapp, db.leads.c.dia_reserva)).all()
-        }
-        for i, (nombre, wa, mascota, tamano, dia, hace) in enumerate(LEADS_FICTICIOS):
-            if (wa, dia) in existentes:
+        existentes = {(w, db.a_fecha(s)) for w, s in c.execute(select(t.c.whatsapp, t.c.sesion)).all()}
+        for i, (nombre, wa, profesion, lugar, sesion, hace) in enumerate(INSCRIPCIONES_FICTICIAS):
+            if (wa, sesion) in existentes:
                 continue
             c.execute(
-                db.leads.insert().values(
+                t.insert().values(
                     creado_en=ahora - timedelta(days=hace, hours=(i * 3) % 9, minutes=(i * 17) % 60),
-                    nombre_dueno=nombre,
+                    nombre=nombre,
                     whatsapp=wa,
-                    mascota=mascota,
-                    tamano=tamano,
-                    dia_reserva=dia,
+                    profesion=profesion,
+                    lugar_trabajo=lugar,
+                    sesion=sesion,
                     estado="nuevo",
                 )
             )
@@ -71,8 +77,8 @@ def sembrar() -> int:
 
 
 def sembrar_si_vacia() -> int:
-    """Carga los leads ficticios solo si la tabla está vacía."""
+    """Carga las inscripciones ficticias solo si la tabla está vacía."""
     db.init_db()
-    if db.total_leads() > 0:
+    if db.total_inscripciones() > 0:
         return 0
     return sembrar()

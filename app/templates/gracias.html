@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}¡Reserva recibida! · Huellitas Vet{% endblock %}
+{% block title %}¡Cupo reservado! · Sonda Académica{% endblock %}
 {% block content %}
 <main class="contenedor gracias">
   <section class="tarjeta centro">
-    <p class="icono" aria-hidden="true">🎄🐾</p>
-    <h1>¡Reserva recibida!</h1>
-    {% if mascota and dia %}
-      <p>Apartamos el cupo de <strong>{{ mascota }}</strong> para el <strong>{{ fecha_larga(dia) }}</strong>.</p>
+    <p class="icono" aria-hidden="true">🩺</p>
+    <h1>¡Cupo reservado!</h1>
+    {% if nombre and sesion %}
+      <p>Gracias, <strong>{{ nombre }}</strong>. Apartamos tu cupo en el Taller POCUS del <strong>{{ fecha_larga(sesion) }}</strong>.</p>
     {% else %}
       <p>Recibimos tu solicitud.</p>
     {% endif %}
-    <p>Te escribiremos por WhatsApp para confirmar la hora. El precio es {{ colones(cfg.PRECIO_OFERTA) }} y se paga el día de la cita.</p>
+    <p>Te escribiremos por WhatsApp para confirmar el pago ({{ colones(cfg.PRECIO_OFERTA) }}, precio de preventa) y enviarte el material previo.</p>
     <a class="boton" href="/">Volver a la página</a>
   </section>
 </main>
