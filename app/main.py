@@ -9,11 +9,12 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, Form, Request
+from pydantic import BaseModel, Field
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import admin, campana, config, db
+from . import admin, campana, chatbot, config, db
 from .mcp_server import mcp
 from .seed_data import completar_datos, sembrar_espera_si_vacia, sembrar_si_vacia
 
@@ -86,6 +87,7 @@ def _contexto(request: Request, errores: dict | None = None, valores: dict | Non
         "v": valores or {},
         "espera": espera or {},
         "base_url": _base_url(request),
+        "chat_ia": chatbot.ia_activa(),
         "codigos_js": json.dumps({c: {"pct": pct, "requiere": req} for c, (pct, req) in config.CODIGOS.items()}),
     }
 
@@ -264,6 +266,35 @@ def calendario_ics(sesion: str):
     ]
     return Response("\r\n".join(lineas) + "\r\n", media_type="text/calendar; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="taller-pocus-{d.isoformat()}.ics"'})
+
+
+class MensajeChat(BaseModel):
+    rol: str = Field(pattern="^(user|assistant)$")
+    texto: str = Field(min_length=1, max_length=3000)
+
+
+class PeticionChat(BaseModel):
+    mensajes: list[MensajeChat] = Field(min_length=1, max_length=40)
+
+
+@app.post("/api/chat")
+def chat(peticion: PeticionChat, request: Request):
+    ultimo = peticion.mensajes[-1]
+    if ultimo.rol != "user" or len(ultimo.texto) > chatbot.MAX_CARACTERES:
+        return JSONResponse({"error": f"Escribe una pregunta de máximo {chatbot.MAX_CARACTERES} caracteres."},
+                            status_code=400)
+    ip = (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+          or (request.client.host if request.client else "desconocida"))
+    if not chatbot.permitir(ip):
+        return JSONResponse({"error": "Muchas preguntas seguidas. Espera unos minutos, por favor."},
+                            status_code=429)
+    # El historial empieza con el visitante; se envían solo los últimos turnos.
+    recientes = peticion.mensajes[-chatbot.MAX_MENSAJES:]
+    while recientes and recientes[0].rol != "user":
+        recientes = recientes[1:]
+    historial = [{"role": m.rol, "content": m.texto.strip()[:3000]} for m in recientes]
+    respuesta, fuente = chatbot.responder(historial)
+    return {"respuesta": respuesta, "fuente": fuente}
 
 
 @app.get("/health")

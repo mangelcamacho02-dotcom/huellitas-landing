@@ -30,6 +30,12 @@ Claude (conector personalizado)  +  Zernio (segundo conector) ──▶ publica 
 - Página de confirmación con total a pagar, **botón de WhatsApp** con el mensaje ya escrito y **"Agregar a mi calendario"** (archivo .ics con recordatorio).
 - Vista previa al compartir el link (Open Graph con imagen).
 
+**Chatbot** (burbuja abajo a la derecha):
+- Responde dudas de visitantes (cupos, precio, descuentos, programa, pago, inscripción) en español.
+- Con `ANTHROPIC_API_KEY`: usa Claude (`claude-opus-5-5`, esfuerzo bajo) con una herramienta de solo lectura, `consultar_cupos`, que lee los cupos en vivo. No ve datos personales de inscritos.
+- Sin clave, o si la API falla: responde un asistente automático por palabras clave con los mismos datos en vivo.
+- Límite de 20 mensajes cada 10 minutos por IP y 600 caracteres por pregunta.
+
 **Panel del organizador** (`/admin`, usuario `admin`, contraseña en `ADMIN_PASSWORD`):
 - Indicadores: inscritos, pagados, pendientes, ingresos confirmados y proyectados, lista de espera.
 - Barras de ocupación por sesión, tabla de inscritos con filtros, marcar **pagado / pendiente / cancelado** (cancelar libera el cupo), lista de espera y **exportar CSV**.
@@ -61,6 +67,8 @@ URL del conector: `https://taller-pocus-sonda.up.railway.app/mcp-<MCP_PATH_SECRE
 | `MCP_PATH_SECRET` | Cadena aleatoria larga; el MCP queda en `/mcp-<secreto>/` |
 | `ADMIN_PASSWORD` | Contraseña del panel `/admin` (usuario `admin`). Vacía = panel desactivado |
 | `WHATSAPP_CONTACTO` | WhatsApp del organizador (8 dígitos) para el botón de la confirmación. Vacío = sin botón |
+| `ANTHROPIC_API_KEY` | Opcional: activa el chatbot con IA. Vacía = respuestas automáticas |
+| `CHAT_MODEL` | Opcional: modelo del chatbot (por defecto `claude-opus-5-5`) |
 | `AUTO_SEED` | `true` por defecto: carga inscripciones ficticias si la tabla está vacía |
 | `PUBLIC_URL` | Opcional: URL pública de la landing (el MCP la devuelve para los posts) |
 | `PORT` | La define Railway sola |
@@ -101,6 +109,7 @@ No hace falta correr el seed: la app lo hace sola al primer arranque.
 app/
   main.py         FastAPI: landing, /inscribirme, /lista-espera, /gracias, .ics, /health y monta el MCP
   admin.py        Panel del organizador (/admin)
+  chatbot.py      Chatbot de la landing (Claude + respaldo automático)
   mcp_server.py   Herramientas FastMCP (solo lectura)
   campana.py      Lógica de cupos por sesión, validación y reportes
   db.py           Conexión Postgres/SQLite y tabla inscripciones

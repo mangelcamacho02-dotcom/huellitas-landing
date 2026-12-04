@@ -327,6 +327,37 @@
   <a class="boton chico" href="#inscripcion">Inscribirme</a>
 </div>
 
+<button class="chat-boton" id="chat-abrir" type="button" aria-expanded="false" aria-controls="chat-panel">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="currentColor"/></svg>
+  <span>¿Dudas? Pregúntame</span>
+</button>
+
+<section class="chat-panel" id="chat-panel" role="dialog" aria-modal="false" aria-labelledby="chat-titulo" hidden>
+  <header class="chat-cabeza">
+    <span class="chat-avatar" aria-hidden="true">🩺</span>
+    <div>
+      <h2 id="chat-titulo">Asistente del Taller POCUS</h2>
+      <p>{% if chat_ia %}Con IA · cupos en tiempo real{% else %}Respuestas automáticas · cupos en tiempo real{% endif %}</p>
+    </div>
+    <button class="chat-cerrar" id="chat-cerrar" type="button" aria-label="Cerrar chat">×</button>
+  </header>
+  <div class="chat-mensajes" id="chat-mensajes" aria-live="polite">
+    <div class="msg bot">¡Hola! Soy el asistente del Taller POCUS. Pregúntame por cupos, precio, descuentos, programa o cómo pagar.</div>
+  </div>
+  <div class="chat-sugerencias" id="chat-sugerencias">
+    <button type="button">¿Quedan cupos?</button>
+    <button type="button">¿Cuánto cuesta?</button>
+    <button type="button">¿Hay descuento para residentes?</button>
+    <button type="button">¿Qué incluye?</button>
+  </div>
+  <form class="chat-form" id="chat-form" autocomplete="off">
+    <label class="sr" for="chat-texto">Escribe tu pregunta</label>
+    <input id="chat-texto" type="text" maxlength="600" placeholder="Escribe tu pregunta…" required>
+    <button type="submit" aria-label="Enviar">➤</button>
+  </form>
+  <p class="chat-nota">Asistente de un proyecto académico. No compartas datos personales.</p>
+</section>
+
 <script>
 (function () {
   var base = {{ cfg.PRECIO_OFERTA }};
@@ -369,6 +400,44 @@
   var form = document.getElementById("inscripcion");
   if (!barra || !form || !("IntersectionObserver" in window)) return;
   new IntersectionObserver(function (e) { barra.classList.toggle("oculta", e[0].isIntersecting); }, { threshold: 0.05 }).observe(form);
+})();
+(function () {
+  // Chatbot
+  var abrir = document.getElementById("chat-abrir"), panel = document.getElementById("chat-panel");
+  var cerrar = document.getElementById("chat-cerrar"), form = document.getElementById("chat-form");
+  var campo = document.getElementById("chat-texto"), lista = document.getElementById("chat-mensajes");
+  var sugerencias = document.getElementById("chat-sugerencias");
+  if (!abrir || !panel) return;
+  var historial = [], ocupado = false;
+  function mostrar(si) {
+    panel.hidden = !si; abrir.setAttribute("aria-expanded", si ? "true" : "false");
+    document.body.classList.toggle("chat-abierto", si);
+    if (si) campo.focus();
+  }
+  abrir.addEventListener("click", function () { mostrar(panel.hidden); });
+  cerrar.addEventListener("click", function () { mostrar(false); abrir.focus(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) { mostrar(false); abrir.focus(); } });
+  function agregar(texto, clase) {
+    var d = document.createElement("div"); d.className = "msg " + clase; d.textContent = texto;
+    lista.appendChild(d); lista.scrollTop = lista.scrollHeight; return d;
+  }
+  function enviar(texto) {
+    texto = texto.trim(); if (!texto || ocupado) return;
+    ocupado = true; sugerencias.hidden = true;
+    agregar(texto, "yo"); historial.push({ rol: "user", texto: texto });
+    var escribiendo = agregar("Escribiendo…", "bot pensando");
+    fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mensajes: historial.slice(-12) }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        escribiendo.remove();
+        if (!x.ok) { agregar(x.j.error || "No pude responder. Intenta de nuevo.", "bot error"); historial.pop(); return; }
+        agregar(x.j.respuesta, "bot"); historial.push({ rol: "assistant", texto: x.j.respuesta });
+      })
+      .catch(function () { escribiendo.remove(); historial.pop(); agregar("Sin conexión. Intenta de nuevo.", "bot error"); })
+      .finally(function () { ocupado = false; campo.focus(); });
+  }
+  form.addEventListener("submit", function (e) { e.preventDefault(); enviar(campo.value); campo.value = ""; });
+  sugerencias.querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { enviar(b.textContent); }); });
 })();
 </script>
 {% endblock %}

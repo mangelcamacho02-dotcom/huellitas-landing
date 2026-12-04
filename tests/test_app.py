@@ -1,4 +1,5 @@
 """Pruebas: python -m pytest -q   (usa una base SQLite temporal)."""
+import json
 import os
 import tempfile
 from datetime import date
@@ -207,3 +208,68 @@ def test_mcp_herramientas_nuevas(client):
         assert nombre in r.text
     res = campana.resumen()
     assert {"pagos", "uso_codigos_descuento"} <= res.keys()
+
+
+# --- Chatbot ------------------------------------------------------------------
+from types import SimpleNamespace  # noqa: E402
+
+from app import chatbot  # noqa: E402
+
+
+def test_chat_local_cupos_y_precio(client, monkeypatch):
+    monkeypatch.setattr(chatbot, "API_KEY", "")
+    r = client.post("/api/chat", json={"mensajes": [{"rol": "user", "texto": "¿Quedan cupos?"}]})
+    assert r.status_code == 200 and r.json()["fuente"] == "automatico"
+    assert "cupos" in r.json()["respuesta"] and "agotada" in r.json()["respuesta"]
+    r = client.post("/api/chat", json={"mensajes": [{"rol": "user", "texto": "cuanto cuesta"}]})
+    assert "₡120.000" in r.json()["respuesta"]
+    assert "RESIDENTE20" in chatbot.responder_local("hay descuento para residentes?")
+
+
+def test_chat_validacion_y_limite(client, monkeypatch):
+    monkeypatch.setattr(chatbot, "API_KEY", "")
+    assert client.post("/api/chat", json={"mensajes": [{"rol": "user", "texto": "x" * 700}]}).status_code == 400
+    assert client.post("/api/chat", json={"mensajes": [{"rol": "assistant", "texto": "hola"}]}).status_code == 400
+    assert client.post("/api/chat", json={"mensajes": [{"rol": "system", "texto": "hola"}]}).status_code == 422
+    monkeypatch.setattr(chatbot, "LIMITE_POR_IP", 2)
+    chatbot._uso.clear()
+    cuerpo = {"mensajes": [{"rol": "user", "texto": "hola"}]}
+    codigos = [client.post("/api/chat", json=cuerpo, headers={"x-forwarded-for": "9.9.9.9"}).status_code for _ in range(3)]
+    assert codigos == [200, 200, 429]
+    chatbot._uso.clear()
+
+
+class _ClienteFalso:
+    """Simula la API: primero pide la herramienta, luego responde con texto."""
+
+    def __init__(self):
+        self.llamadas = []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
+
+    def _create(self, **kw):
+        self.llamadas.append(kw)
+        if len(self.llamadas) == 1:
+            return SimpleNamespace(stop_reason="tool_use", content=[
+                SimpleNamespace(type="tool_use", id="tu_1", name="consultar_cupos", input={})])
+        resultado = kw["messages"][-1]["content"][0]
+        assert resultado["type"] == "tool_result" and "sesiones" in resultado["content"]
+        return SimpleNamespace(stop_reason="end_turn", content=[
+            SimpleNamespace(type="text", text="Quedan cupos el 13 de febrero.")])
+
+
+def test_chat_claude_usa_herramienta():
+    falso = _ClienteFalso()
+    texto = chatbot.responder_con_claude([{"role": "user", "content": "¿Hay cupos?"}], cliente=falso)
+    assert texto == "Quedan cupos el 13 de febrero."
+    primera = falso.llamadas[0]
+    assert primera["model"] == "claude-opus-5-5" and primera["tools"][0]["name"] == "consultar_cupos"
+    assert primera["fallbacks"] == "default" and "server-side-fallback-2026-07-01" in primera["betas"]
+    assert "inscritos" not in json.dumps(chatbot.disponibilidad())  # sin datos personales
+
+
+def test_chat_cae_a_automatico_si_falla_la_api(client, monkeypatch):
+    monkeypatch.setattr(chatbot, "API_KEY", "clave-falsa")
+    monkeypatch.setattr(chatbot, "responder_con_claude", lambda h: (_ for _ in ()).throw(RuntimeError("caída")))
+    chatbot._uso.clear()
+    r = client.post("/api/chat", json={"mensajes": [{"rol": "user", "texto": "¿Qué incluye?"}]})
+    assert r.status_code == 200 and r.json()["fuente"] == "automatico" and "Incluye" in r.json()["respuesta"]
